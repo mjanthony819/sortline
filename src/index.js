@@ -80,7 +80,9 @@ async function jiraPutIssue(issueKey, body) {
 }
 
 async function getPriors(projectKey) {
-  return (await kvs.get(`priors:${projectKey}`)) || null;
+  // learningRefresh stores { priors, sampleSize, updatedAt }; read the inner map
+  const stored = (await kvs.get(`priors:${projectKey}`)) || null;
+  return stored?.priors || null;
 }
 
 // Core triage: classify + hint + duplicates, store preview-only suggestion.
