@@ -12,11 +12,13 @@ const issue = (key, summary, desc, extra = {}) => ({
     ...extra,
   },
 });
-export const seed = {
+// Shared via globalThis: esbuild bundles its own copy of this module, so
+// tests mutating fixtures must mutate the same object the bundle reads.
+export const seed = (globalThis.__sortline_seed = globalThis.__sortline_seed || {
   'DEMO-1': issue('DEMO-1', 'App crashes when saving a form with an empty title', 'Clicking save with no title throws a null pointer and the app crashes.'),
   'DEMO-2': issue('DEMO-2', 'Save fails on empty title', 'Saving without a title throws an exception and the page crashes.', { status: { name: 'In Progress' } }),
   'DEMO-3': issue('DEMO-3', 'Add CSV export to reports', 'Users want to download report data as CSV.'),
-};
+});
 const api = {
   asApp: () => ({
     requestJira: async (path, opts = {}) => {
