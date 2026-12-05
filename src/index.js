@@ -211,6 +211,22 @@ export async function onIssueCreated(event) {
   await triageOne(issue);
 }
 
+// Actual Jira issue type -> model class. Priors must be learned from the
+// project's real resolved types, not from the model's own predictions:
+// learning from its own output is self-reinforcing and makes the confidence
+// adjustment double-count the model's bias. Unmapped types fall back to the
+// model's classification of the issue text.
+const RESOLVED_TYPE_MAP = [
+  [/bug|defect|incident/, 'bug'],
+  [/doc/, 'docs'],
+  [/feature|enhancement|improvement|story/, 'feature'],
+];
+function resolvedType(issue) {
+  const name = (issue.fields?.issuetype?.name || '').toLowerCase();
+  for (const [re, cls] of RESOLVED_TYPE_MAP) if (re.test(name)) return cls;
+  return classify(issueText(issue)).type;
+}
+
 // Nightly: learn per-project type priors from recently resolved issues.
 // Read-only: JQL search + KVS write. Never writes to Jira.
 export async function learningRefresh() {
@@ -229,8 +245,7 @@ export async function learningRefresh() {
   for (const [pk, list] of Object.entries(byProject)) {
     const counts = { bug: 0, docs: 0, feature: 0 };
     for (const i of list) {
-      const { type } = classify(issueText(i));
-      counts[type] += 1;
+      counts[resolvedType(i)] += 1;
     }
     const total = Math.max(1, list.length);
     const priors = {};

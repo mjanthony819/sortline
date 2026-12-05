@@ -6,7 +6,7 @@
   "description": "ML issue triage for Jira (Forge app)",
   "scripts": {
     "build:ui": "node build-ui.mjs",
-    "test": "node test/resolver-actions.mjs && node test/model-regression.mjs && node test/priors-applied.mjs"
+    "test": "node test/resolver-actions.mjs && node test/model-regression.mjs && node test/priors-applied.mjs && node test/priors-from-actual-types.mjs"
   },
   "dependencies": {
     "@forge/api": "^5.3.0",
