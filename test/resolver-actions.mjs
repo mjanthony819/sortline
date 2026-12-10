@@ -87,6 +87,29 @@ check('rovo actions made no Jira writes', writes().filter((x) => x.method !== 'G
 const stillNoWrites = writes().length;
 check('rovo actions are read-only', writes().length === stillNoWrites && writes().every((c) => ['POST', 'PUT'].includes(c.method)));
 
+// 9) duplicate search sends a well-formed, URL-encoded JQL query
+// Regression: the summary used to be spliced into the JQL string exactly as
+// typed and into the URL unencoded, so a summary containing a double quote
+// ('Crash when clicking "Save"') produced invalid JQL and one containing an
+// ampersand ('AT&T') truncated the query string. Jira rejected both and the
+// duplicate search silently returned nothing.
+const lastJqlParams = () => {
+  const call = [...calls].reverse().find((c) => c.path.startsWith('/rest/api/3/search/jql'));
+  return call ? new URLSearchParams(call.path.split('?')[1] || '') : null;
+};
+for (const [summary, wantWords] of [
+  ['Crash when clicking "Save" on the edit page', 'crash when clicking save'],
+  ['Login fails for AT&T users after upgrade', 'login fails users after'],
+  ['Export breaks at 100% CPU', 'export breaks'],
+]) {
+  await mod.findDuplicateIssuesAction({ payload: { summary, projectKey: 'DEMO' } });
+  const params = lastJqlParams();
+  check(`jql is valid for summary ${JSON.stringify(summary)}`,
+    params && params.get('jql') === `project = DEMO AND summary ~ "${wantWords}" AND statusCategory != Done`);
+  check(`query string stays intact for summary ${JSON.stringify(summary)}`,
+    params && params.get('maxResults') === '10' && params.get('fields') === 'summary,status' && [...params.keys()].length === 3);
+}
+
 rmSync(out, { force: true });
 console.log(failed === 0 ? `\nALL PASS` : `\n${failed} FAILED`);
 process.exit(failed === 0 ? 0 : 1);
