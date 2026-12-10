@@ -47,11 +47,23 @@ async function fetchIssue(issueKey) {
   return res.json();
 }
 
+// Summary -> searchable tokens. A JQL string literal cannot carry a raw double
+// quote, and the query travels in a URL, so user text is reduced to
+// alphanumerics instead of being spliced into the query as typed. Without this,
+// a summary like 'Crash when clicking "Save"' produced invalid JQL and the
+// duplicate search silently returned nothing.
+function summaryTokens(summary) {
+  return (String(summary || '').toLowerCase().match(/[a-z0-9]+/g) || [])
+    .filter((w) => w.length > 3)
+    .slice(0, 4);
+}
+
 async function findDuplicates(projectKey, summary, selfKey) {
-  const words = summary.split(/\s+/).filter((w) => w.length > 3).slice(0, 4);
-  if (!words.length) return [];
-  const jql = `project = ${projectKey} AND summary ~ "${words.join(' ')}" AND statusCategory != Done`;
-  const res = await api.asApp().requestJira(route`/rest/api/3/search/jql?jql=${jql}&maxResults=10&fields=summary,status`);
+  const words = summaryTokens(summary);
+  const project = String(projectKey || '').replace(/[^A-Za-z0-9_]/g, '');
+  if (!words.length || !project) return [];
+  const jql = `project = ${project} AND summary ~ "${words.join(' ')}" AND statusCategory != Done`;
+  const res = await api.asApp().requestJira(route`/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=10&fields=summary,status`);
   if (!res.ok) return [];
   const { issues = [] } = await res.json();
   const toks = new Set(summary.toLowerCase().match(/[a-z0-9]+/g) || []);
